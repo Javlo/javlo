@@ -740,13 +740,14 @@ public class Template implements Comparable<Template> {
 
 	/**
 	 * checkout template from git and clear renderer.
-	 * @return error message if git checkout failed (nothing is cleared), null otherwise.
+	 * @return error message if git checkout failed (nothing is cleared) or if some files could not be updated (the other files are updated), null if everything is ok.
 	 */
 	public String clearRendererAndGit(ContentContext ctx) {
 		logger.info("clear template renderer and git : " + ctx.getGlobalContext().getContextKey());
+		List<String> errors = new LinkedList<>();
 		synchronized (ctx.getGlobalContext().getLockImportTemplate()) {
 			/* git checkout first : if it fails, the current template stays untouched */
-			String gitError = extractGitUrl(ctx);
+			String gitError = extractGitUrl(ctx, errors);
 			if (gitError != null) {
 				return gitError;
 			}
@@ -759,12 +760,17 @@ public class Template implements Comparable<Template> {
 					FileUtils.deleteDirectory(new File(URLHelper.mergePath(getWorkTemplateFolder(), getSourceFolderName())));
 				} catch (IOException e) {
 					e.printStackTrace();
+					errors.add("work folder not cleaned : " + e.getMessage());
 				}
 			}
 			try {
-				importTemplateInWebapp(config, ctx, false, false, false);
+				importTemplateInWebapp(config, ctx, false, false, false, errors);
+				if (templateErrorMap.containsKey(getName())) {
+					errors.add("template not imported : " + getName());
+				}
 			} catch (IOException e) {
 				e.printStackTrace();
+				errors.add("template import error : " + e.getMessage());
 			}
 			languagesChoiceFile = null;
 			dynamicsComponents = null;
@@ -779,10 +785,13 @@ public class Template implements Comparable<Template> {
 			subCtx.setForceGlobalContext(subContext);
 			String error = clearRendererAndGit(subCtx);
 			if (error != null) {
-				return error;
+				errors.add(subContext.getContextKey() + " : " + error);
 			}
 		}
-		return null;
+		if (errors.isEmpty()) {
+			return null;
+		}
+		return "template commit : " + errors.size() + " error(s), first : " + errors.get(0);
 	}
 
 	public void reloadConfig(ContentContext ctx) {
@@ -2988,6 +2997,14 @@ public class Template implements Comparable<Template> {
 	}
 
 	public void importTemplateInWebapp(StaticConfig config, ContentContext ctx, boolean clear, boolean soft, boolean git) throws IOException {
+		importTemplateInWebapp(config, ctx, clear, soft, git, new LinkedList<>());
+	}
+
+	/**
+	 * @param errors
+	 *            filled with the files that could not be copied (they don't stop the import).
+	 */
+	private void importTemplateInWebapp(StaticConfig config, ContentContext ctx, boolean clear, boolean soft, boolean git, List<String> errors) throws IOException {
 		if (templateErrorMap.containsKey(getName())) {
 			logger.warning("template error : "+getName());
 			return;
@@ -3015,7 +3032,7 @@ public class Template implements Comparable<Template> {
 					}
 					// importTemplateInWebapp(config, ctx, globalContext, templateTgt, null, true,
 					// false, getRawCssFile(globalContext), null, clear);
-					importTemplateInWebapp(config, ctx, globalContext, templateTgt, null, true, false, null, clear, soft, git);
+					importTemplateInWebapp(config, ctx, globalContext, templateTgt, null, true, false, null, clear, soft, git, errors);
 					logger.info("import template : " + getName() + " in " + StringHelper.renderTimeInSecond(System.currentTimeMillis() - startTime));
 				} else {
 					logger.severe("folder not found : " + templateSrc + "   templateImportationError=" + templateErrorMap.containsKey(getName()));
@@ -3025,10 +3042,10 @@ public class Template implements Comparable<Template> {
 		}
 	}
 
-	protected void importTemplateInWebapp(StaticConfig config, ContentContext ctx, GlobalContext globalContext, File templateTarget, Map<String, String> childrenData, boolean compressResource, boolean parent, Boolean importComponents, boolean clear, boolean soft, boolean git) throws IOException {
+	protected void importTemplateInWebapp(StaticConfig config, ContentContext ctx, GlobalContext globalContext, File templateTarget, Map<String, String> childrenData, boolean compressResource, boolean parent, Boolean importComponents, boolean clear, boolean soft, boolean git, List<String> errors) throws IOException {
 
 		if (git) {
-			String gitError = extractGitUrl(ctx);
+			String gitError = extractGitUrl(ctx, errors);
 			if (gitError != null) {
 				throw new IOException(gitError);
 			}
@@ -3150,6 +3167,7 @@ public class Template implements Comparable<Template> {
 									}
 								} catch (Exception e) {
 									logger.warning("error on copy file : " + file + " err:" + e.getMessage());
+									errors.add("file not deployed : " + file + " : " + e.getMessage());
 								}
 							}
 						}
@@ -3264,7 +3282,7 @@ public class Template implements Comparable<Template> {
 				// getParent().importTemplateInWebapp(config, ctx, globalContext,
 				// templateTarget, childrenData, false, true, inRawCssFile, importComponents,
 				// clear);
-				getParent().importTemplateInWebapp(config, ctx, globalContext, templateTarget, childrenData, false, true, importComponents, clear, false, git);
+				getParent().importTemplateInWebapp(config, ctx, globalContext, templateTarget, childrenData, false, true, importComponents, clear, false, git, errors);
 			} else {
 				logger.warning("parent template not found : " + getParent().getName());
 				File indexFile = new File(URLHelper.mergePath(templateTarget.getAbsolutePath(), "index.jsp"));
@@ -4383,9 +4401,11 @@ public class Template implements Comparable<Template> {
 	}
 
 	/**
+	 * @param errors
+	 *            filled with the files that could not be copied (they don't stop the import).
 	 * @return error message if git import failed, null otherwise (also null if no git url).
 	 */
-	protected String extractGitUrl(ContentContext ctx) {
+	protected String extractGitUrl(ContentContext ctx, List<String> errors) {
 
 		String gitUrl = getGitUrl();
 
@@ -4482,6 +4502,7 @@ public class Template implements Comparable<Template> {
 				}
 				for (String error : copyErrors) {
 					logger.severe("git import, file not copied : " + error);
+					errors.add("git file not copied : " + error);
 				}
 
 				logger.info("git import done. (errors=" + copyErrors.size() + ")");
