@@ -301,6 +301,45 @@ public class AccessServlet extends HttpServlet implements IVersion {
 
 	}
 
+	/**
+	 * if no page match the current path, search it in the url history (see GlobalContext.storeUrl) and redirect to the current url of the page.
+	 * If the url is not in the history, the content is marked as not found and the context is moved on the root page.
+	 *
+	 * @return true if a redirection is sent, the request must be stopped.
+	 */
+	private static boolean redirectOldUrl(ContentContext ctx, HttpServletResponse response) throws Exception {
+		String path = ctx.getPath();
+		if (path.trim().length() <= 1) {
+			return false;
+		}
+		GlobalContext globalContext = ctx.getGlobalContext();
+		// second search with the url factory : it rebuild the url cache if it was released
+		if (globalContext.getPageIfExist(ctx, path, false) != null || globalContext.getPageIfExist(ctx, path, true) != null) {
+			return false;
+		}
+		MenuElement root = ContentService.getInstance(globalContext).getNavigation(ctx);
+		MenuElement page = globalContext.convertOldURL(ctx, path);
+		if (page != null) {
+			// the page cache by id is shared with the preview mode -> use the page of the view navigation
+			page = root.searchChildFromId(page.getId());
+		}
+		if (page != null && page.isActive(ctx)) {
+			String newURL = URLHelper.createURL(ctx, page);
+			String mainUri = ctx.getMainUri();
+			// never redirect to the same url (infinite loop)
+			if (mainUri == null || !URLDecoder.decode(mainUri, ContentContext.CHARACTER_ENCODING).equals(URLDecoder.decode(newURL, ContentContext.CHARACTER_ENCODING))) {
+				globalContext.log(Log.WARNING, "url", "old redirect : " + path + " >> " + newURL);
+				logger.info("redirect old url (" + globalContext.getContextKey() + " - " + path + ") --> " + newURL);
+				NetHelper.sendRedirectPermanently(response, newURL);
+				return true;
+			}
+		}
+		globalContext.log(Log.WARNING, "url", "redirect old url not found : " + path);
+		ctx.setContentFound(false);
+		ctx.setPath(root.getPath());
+		return false;
+	}
+
 	public void process(HttpServletRequest request, HttpServletResponse response, boolean post) throws ServletException {
 
 		request.getSession(); // create session
@@ -414,6 +453,11 @@ public class AccessServlet extends HttpServlet implements IVersion {
 				} catch (IOException e) {
 					throw new ServletException(e);
 				}
+				return;
+			}
+
+			/** old url : must be done before any use of the current page **/
+			if (ctx.isAsViewMode() && !ctx.isAjax() && redirectOldUrl(ctx, response)) {
 				return;
 			}
 
