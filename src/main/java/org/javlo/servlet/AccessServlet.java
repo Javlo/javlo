@@ -598,7 +598,8 @@ public class AccessServlet extends HttpServlet implements IVersion {
 
 			/** redirect **/
 			if (ctx.getGlobalContext().getStaticConfig().isAllUrlRedirect()) {
-				if (ctx.isAsViewMode() && currentPage != null) {
+				// content not found : the path was moved on the root page (see redirectOldUrl), never redirect -> 404
+				if (ctx.isAsViewMode() && ctx.isContentFound() && currentPage != null) {
 					String url;
 					/*if (currentPage.isLikeRoot(ctx)) {
 						url = URLHelper.createURL(ctx, "/");
