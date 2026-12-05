@@ -767,7 +767,7 @@ public class StaticConfig extends Observable {
 	}
 	
 	public long getMailingTimebetweenTwoMailing() {
-		return properties.getLong("mailing.time-between-two-mailing.second", 360);
+		return properties.getLong("mailing.time-between-two-mailing.second", 120);
 	}
 
 	public long getMailingTimebetweenTwoSend() {
