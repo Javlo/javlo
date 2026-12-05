@@ -329,18 +329,32 @@ public class MailingModuleContext extends AbstractModuleContext {
 		if (sc.getApplicationLogin() != null) {
 			content = NetHelper.readPageForMailing(url, sc.getApplicationLogin(), sc.getApplicationPassword());
 		} else {
-			User user = AdminUserFactory.createUserFactory(globalContext, ctx.getRequest().getSession()).getUser(ctx.getCurrentEditUser().getLogin());
+			String login = ctx.getCurrentEditUser().getLogin();
+			AdminUserFactory adminUserFactory = AdminUserFactory.createUserFactory(globalContext, ctx.getRequest().getSession());
+			User user = adminUserFactory.getUser(login);
 			String token = null;
 			if (user != null) {
-				if (user.getUserInfo().getToken() == null || user.getUserInfo().getToken().trim().length() == 0) {
-					user.getUserInfo().setToken(StringHelper.getRandomIdBase64());
+				/** token created and stored (encrypted) if not exist **/
+				token = adminUserFactory.getTokenCreateIfNotExist(user);
+			} else {
+				/** user defined in the static config (ex: admin), not in the admin user list : use its in memory token (see EditContext.hardLoginByToken) **/
+				User hardUser = sc.getEditUsers().get(login);
+				if (hardUser != null && hardUser.getUserInfo() != null && !StringHelper.isEmpty(hardUser.getUserInfo().getToken())) {
+					token = hardUser.getUserInfo().getToken();
 				}
-				token = user.getUserInfo().getToken();
+			}
+			if (StringHelper.isEmpty(token)) {
+				logger.severe("no token found for user '" + login + "', the page will be read as anonymous : " + url);
+				token = null;
+			} else {
+				/** the user token is never sent : single use token, 1 minute **/
+				token = globalContext.createMailingToken(token);
+				logger.info("read page for mailing with a single use token of user '" + login + "' (" + (user != null ? "admin user" : "static config user") + ")");
 			}
 			content = NetHelper.readPageForMailing(url, token);
 		}
-		if (content == null) {
-			logger.severe("error on read : " + url);
+		if (StringHelper.isEmpty(content)) {
+			logger.severe("error on read (content " + (content == null ? "null" : "empty") + ", mailing will be ignored by the mailing thread) : " + url);
 		}
 		m.setContent(content);
 		m.setHtml(true);

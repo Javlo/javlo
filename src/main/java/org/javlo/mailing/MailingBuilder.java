@@ -216,10 +216,9 @@ public class MailingBuilder {
 				user = AdminUserFactory.createUserFactory(globalContext, ctx.getRequest().getSession()).getUserByEmail(receiver.getKey().getAddress());
 			}
 			if (user != null) {
-				if (user.getUserInfo().getToken() == null || user.getUserInfo().getToken().trim().length() == 0) {
-					user.getUserInfo().setToken(StringHelper.getRandomIdBase64());
-				}
-				url = URLHelper.addParam(url, IUserFactory.TOKEN_PARAM, user.getUserInfo().getToken());				
+				/** the user token is never sent : single use token, 1 minute **/
+				String userToken = AdminUserFactory.createUserFactory(globalContext, ctx.getRequest().getSession()).getTokenCreateIfNotExist(user);
+				url = URLHelper.addParam(url, IUserFactory.TOKEN_PARAM, globalContext.createMailingToken(userToken));				
 			}			
 			String content = NetHelper.readPageForMailing(new URL(url));
 			if (content != null) {

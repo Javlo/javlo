@@ -223,6 +223,8 @@ public class AccessServlet extends HttpServlet implements IVersion {
 
 		MailingThread.SLEEP_BETWEEN_MAIL_SEC = staticConfig.getMailingTimebetweenTwoSend();
 
+		MailService.SMTP_TIMEOUT_MS = staticConfig.getSmtpTimeoutSecond() * 1000;
+
 		ImageEngine.WEBP_CONVERTER = staticConfig.getWebpEncoder();
 		ImageEngine.WEBP_QUALITY = staticConfig.getWebpQuality();
 		ImageEngine.JPEG_QUALITY = staticConfig.getJpegQuality();

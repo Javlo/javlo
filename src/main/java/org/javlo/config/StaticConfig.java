@@ -774,6 +774,13 @@ public class StaticConfig extends Observable {
 		return properties.getLong("mailing.time-between-two-send.second", 70);
 	}
 
+	/**
+	 * timeout on smtp connection, read and write (second).
+	 */
+	public int getSmtpTimeoutSecond() {
+		return properties.getInt("mail.smtp.timeout.second", 30);
+	}
+
 	public String getImageCacheFolder() {
 		return replaceFolderVariable(properties.getString("image-cache-folder", FileCache.BASE_DIR));
 	}

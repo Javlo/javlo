@@ -110,6 +110,7 @@ public class MailService {
 
 		this.tempDir = mailConfig.getTempDir();
 
+		setTimeout(finalProps);
 		this.props = finalProps;
 	}
 
@@ -129,8 +130,22 @@ public class MailService {
 		return instance;
 	}
 
+	/**
+	 * timeout (ms) on smtp connection, read and write. Without it a smtp server that
+	 * does not answer blocks the caller (ex: MailingThread) forever.
+	 */
+	public static int SMTP_TIMEOUT_MS = 30000;
+
+	private static void setTimeout(Properties props) {
+		String timeout = "" + SMTP_TIMEOUT_MS;
+		props.put("mail.smtp.connectiontimeout", timeout);
+		props.put("mail.smtp.timeout", timeout);
+		props.put("mail.smtp.writetimeout", timeout);
+	}
+
 	private static Properties getMailInfo(MailConfig mailing) {
 		Properties finalProps = new Properties();
+		setTimeout(finalProps);
 
 		if (mailing != null) {
 			if (mailing.getSMTPHost() != null) {
@@ -189,6 +204,7 @@ public class MailService {
 		} else {
 			Transport transport = mailSession.getTransport("smtp");
 
+			long startConnect = System.currentTimeMillis();
 			try {
 				String password = mailConfig.getPassword();
 				if (StringHelper.isEmpty(password)) {
@@ -199,9 +215,13 @@ public class MailService {
 				} else {
 					transport.connect(mailConfig.getSMTPHost(), mailConfig.getSMTPPortInt(), mailConfig.getLogin(), password);
 				}
-				logger.info("transport connected.");
+				logger.info("transport connected in " + (System.currentTimeMillis() - startConnect) + " ms.");
 			} catch (MessagingException e) {
-				logger.severe("error connection smtp : " + e.getMessage());
+				if (isTimeout(e)) {
+					logger.severe("TIMEOUT connection smtp [host:" + mailConfig.getSMTPHost() + " port:" + mailConfig.getSMTPPortInt() + "] no answer after " + (System.currentTimeMillis() - startConnect) + " ms (timeout:" + SMTP_TIMEOUT_MS + " ms) : " + e.getMessage());
+				} else {
+					logger.severe("error connection smtp [host:" + mailConfig.getSMTPHost() + " port:" + mailConfig.getSMTPPortInt() + "] after " + (System.currentTimeMillis() - startConnect) + " ms : " + e.getMessage());
+				}
 
 				e.printStackTrace();
 
@@ -231,6 +251,16 @@ public class MailService {
 			return transport;
 		}
 
+	}
+
+	private static boolean isTimeout(Throwable e) {
+		while (e != null) {
+			if (e instanceof java.net.SocketTimeoutException) {
+				return true;
+			}
+			e = e.getCause();
+		}
+		return false;
 	}
 
 	public String sendMail(EMail email) throws MessagingException {

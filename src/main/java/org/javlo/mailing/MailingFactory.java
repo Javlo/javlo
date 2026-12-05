@@ -63,13 +63,15 @@ public class MailingFactory {
 					if (mailing.isValid()) {
 						mailing.load(mailingStaticConfig, mailingID);
 						outMailing.add(mailing);
+					} else {
+						logger.warning("mailing ignored (content.txt, receivers.properties or mailing.properties not found) : " + currentMailingDir[i]);
 					}
 				}
 			} else {
 				logger.severe("problem on access file in : '" + mailingDir + "' please check this folder.");
 			}
 		} else {
-			logger.finest("mailing directory: " + mailingDir + " not found.");
+			logger.warning("mailing directory: " + mailingDir + " not found.");
 		}
 		return outMailing;
 	}

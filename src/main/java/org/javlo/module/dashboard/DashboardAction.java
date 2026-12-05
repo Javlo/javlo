@@ -2,17 +2,20 @@ package org.javlo.module.dashboard;
 
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
+import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Hashtable;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Set;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
@@ -240,6 +243,39 @@ public class DashboardAction extends AbstractModuleAction {
 		System.out.println(cleanPath("/coucou/test/main.html"));
 	}
 
+	private static final String[] RESOURCE_PREFIXES = { "/resource/", "/jsp/", "/media/", "/img/", "/js/", "/css/", "/fonts/", "/template/", "/wktp/" };
+
+	/** resource folders that can be after a context prefix (ex: /mysite/transform/...) **/
+	private static final String[] RESOURCE_FOLDERS = { "/transform/", "/static/" };
+
+	private static final Set<String> RESOURCE_EXTENSIONS = new HashSet<>(Arrays.asList("js", "css", "map", "png", "jpg", "jpeg", "gif", "webp", "svg", "ico", "woff", "woff2", "ttf", "eot", "mp4", "mp3", "zip", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "xml", "json", "source"));
+
+	/**
+	 * true if the tracked path is a resource (image, file, js...) and not a page : no page lookup needed.
+	 */
+	static boolean isResourcePath(String path) {
+		if (path == null) {
+			return true;
+		}
+		String lowerPath = path.toLowerCase();
+		for (String prefix : RESOURCE_PREFIXES) {
+			if (lowerPath.startsWith(prefix)) {
+				return true;
+			}
+		}
+		for (String folder : RESOURCE_FOLDERS) {
+			if (lowerPath.contains(folder)) {
+				return true;
+			}
+		}
+		int slashIndex = lowerPath.lastIndexOf('/');
+		int dotIndex = lowerPath.lastIndexOf('.');
+		if (dotIndex > slashIndex) {
+			return RESOURCE_EXTENSIONS.contains(lowerPath.substring(dotIndex + 1));
+		}
+		return false;
+	}
+
 	private static final String cleanPath(String path) {
 		if (path != null && path.length() > 3) {
 			path = StringHelper.trim(path, '/');
@@ -407,7 +443,7 @@ public class DashboardAction extends AbstractModuleAction {
 				Collection<String> keys = new LinkedList<>(dayInfo.visitPath.keySet());
 				for (String key : keys) {
 					MenuElement page = null;
-					if (!key.contains("/webaction/")) {
+					if (!key.contains("/webaction/") && !isResourcePath(key)) {
 						String path = cleanPath(key);
 						page = globalContext.getPageIfExist(ctx.getContextWithOtherRenderMode(ContentContext.VIEW_MODE), path, true);
 						if (page == null && path.length() > 2) {

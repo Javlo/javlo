@@ -180,15 +180,23 @@ public class MailingThread extends Thread {
 				dkimBean = new DKIMBean(mailing.getDkimDomain(), mailing.getDkimSelector(), mailing.getDkimPrivateKeyFile().getAbsolutePath(), null);
 			}
 			MailConfig mailConfig = new MailConfig(mailing,this.mailConfig);
+			logger.info("[" + mailing.getId() + "] connect smtp : " + mailConfig + " (timeout:" + MailService.SMTP_TIMEOUT_MS + " ms)");
 			transport = MailService.getMailTransport(mailConfig);
+			if (transport == null) {
+				throw new MessagingException("no smtp transport (bad smtp config : " + mailConfig + ")");
+			}
+			logger.info("[" + mailing.getId() + "] smtp connected, load receivers.");
 			mailing.onStartMailing();
 			InternetAddress to = mailing.getNextReceiver();
-			
+
 			MailService mailingManager = MailService.getInstance(mailConfig);
+			logger.info("[" + mailing.getId() + "] load site context : " + mailing.getContextKey());
 			GlobalContext siteContext = getSiteContext(mailing);
+			logger.info("[" + mailing.getId() + "] site context loaded : " + (siteContext != null));
 
 			logger.info("send mailling '" + mailing.getSubject() + "' config:" + mailConfig+ " DKIM ? "+(dkimBean != null)+ " (Time between 2 mails : "+SLEEP_BETWEEN_MAIL_SEC+")");
 			int countSending = 0;
+			int countLog = 0;
 			while (to != null) {
 				if (siteContext != null && UnsubscribeService.getInstance(siteContext).isUnsubscribed(to.getAddress(), mailing.getRoles())) {
 					logger.info("skip unsubscribed receiver : " + to);
@@ -227,6 +235,12 @@ public class MailingThread extends Thread {
 					mailing.setErrorMessage(ex.getMessage()+" [to="+to+"]");
 				}
 				mailing.onMailSent(to, error);
+				countLog++;
+				if (error == null) {
+					logger.info("[" + mailing.getId() + "] mail #" + countLog + " sent to : " + to);
+				} else {
+					logger.warning("[" + mailing.getId() + "] mail #" + countLog + " ERROR to : " + to + " : " + error);
+				}
 				if (countSending<=3) {
 					Thread.sleep(20);
 				} else {
@@ -244,6 +258,7 @@ public class MailingThread extends Thread {
 				transport = null;
 			}
 			mailing.onEndMailing();
+			logger.info("[" + mailing.getId() + "] end mailing (send:" + mailing.isSend() + ")");
 		}
 	}
 
@@ -260,10 +275,11 @@ public class MailingThread extends Thread {
 					}
 					synchronized (ResourceHelper.SYNCHRO_RESOURCE) {
 						List<Mailing> mailing = getMailingList();
-						logger.fine("mailing to send : "+mailing.size());
+						logger.info("check mailing folder '" + mailingStaticConfig.getMailingFolder() + "' : " + mailing.size() + " mailing(s) found.");
 						if (mailing.size() > 0) {
 							for (Mailing currentMailing : mailing) {
 								try {
+									logger.info("check mailing : " + currentMailing + " (send-date:" + StringHelper.renderTime(currentMailing.getSendDate()) + ")");
 									boolean itsTime = true;
 									if (currentMailing.getSendDate() != null) {
 										Date currentDate = new Date();

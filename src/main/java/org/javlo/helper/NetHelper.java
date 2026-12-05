@@ -544,6 +544,9 @@ public class NetHelper {
 				}
 			}
 			int responseCode = connection.getResponseCode();
+			if (mailing) {
+				logger.info("read page for mailing [responseCode=" + responseCode + " location=" + connection.getHeaderField("Location") + " token:" + (userToken != null) + "] : " + url);
+			}
 			if (responseCode == HttpURLConnection.HTTP_OK || responseCode == HttpURLConnection.HTTP_MOVED_TEMP || responseCode == HttpURLConnection.HTTP_MOVED_PERM) {
 				in = connection.getInputStream();
 			} else {

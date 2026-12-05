@@ -2515,10 +2515,8 @@ public class GlobalContext implements Serializable, IPrintInfo {
 				MenuElement page = localViewPages.get(keyURL);
 				if (page != null) {
 					if (page == MenuElement.NOT_FOUND_PAGE) {
-						logger.info("page not found : " + keyURL + "  (uri:" + ctx.getRequest().getRequestURI() + ")");
-						log(Log.SEVERE, "url", "page not found keyURL='" + keyURL + "' url='" + url + "' #localViewPages=" + localViewPages.size());
-						LocalLogger.log("page not found : " + keyURL + "  (uri:" + ctx.getRequest().getRequestURI() + ")");
-						LocalLogger.log("page not found keyURL='" + keyURL + "' url='" + url + "' #localViewPages=" + localViewPages.size());
+						/* known missing url (cached) : the lookup is normal (ex: dashboard stats, old links), fine level only */
+						logger.fine("page not found : " + keyURL + "  (uri:" + ctx.getRequest().getRequestURI() + ")");
 						return null;
 					} else {
 						return page;
@@ -4085,6 +4083,52 @@ public class GlobalContext implements Serializable, IPrintInfo {
 		}
 		return oneTimeTokens.get(token);
 	}
+
+	public static final String MAILING_TOKEN_PREFIX = "mt1_";
+
+	public static final int MAILING_TOKEN_LIFETIME_SECOND = 60;
+
+	/** mailing token : single use, short life. key = mailing token, value = user token. **/
+	private final TimeMap<String, String> mailingTokens = new TimeMap<String, String>(MAILING_TOKEN_LIFETIME_SECOND, 1000);
+
+	/**
+	 * create a token used by the server to read a page for a mailing. The token can be used only once and expires after MAILING_TOKEN_LIFETIME_SECOND.
+	 * The user token is never sent on the network.
+	 * @param userToken the internal token of the user (never null)
+	 */
+	public String createMailingToken(String userToken) {
+		if (StringHelper.isEmpty(userToken)) {
+			throw new IllegalArgumentException("user token is empty");
+		}
+		byte[] raw = new byte[32];
+		MAILING_TOKEN_RANDOM.nextBytes(raw);
+		String mailingToken = MAILING_TOKEN_PREFIX + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
+		synchronized (mailingTokens) {
+			mailingTokens.put(mailingToken, userToken);
+		}
+		return mailingToken;
+	}
+
+	/**
+	 * consume a mailing token : return the user token and remove the mailing token (single use).
+	 * @return the user token, null if the token is unknown, expired or already used.
+	 */
+	public String consumeMailingToken(String mailingToken) {
+		if (mailingToken == null || !mailingToken.startsWith(MAILING_TOKEN_PREFIX)) {
+			return null;
+		}
+		synchronized (mailingTokens) {
+			String userToken = mailingTokens.get(mailingToken);
+			mailingTokens.remove(mailingToken);
+			return userToken;
+		}
+	}
+
+	public static boolean isMailingToken(String token) {
+		return token != null && token.startsWith(MAILING_TOKEN_PREFIX);
+	}
+
+	private static final java.security.SecureRandom MAILING_TOKEN_RANDOM = new java.security.SecureRandom();
 
 	public String getChangePasswordToken(String user) {
 		String token = StringHelper.getRandomId() + StringHelper.getRandomString(8, StringHelper.ALPHANUM);

@@ -886,6 +886,7 @@ public class CatchAllFilter implements Filter {
 			 * token login :
 			 * - access token (bearer) : header 'Authorization: Bearer' or 'X-Javlo-Token' (api, files...).
 			 * - one time token (created by the server for pdf, eml, download...) : header or 'j_token' parameter.
+			 * - mailing token ('mt1_' prefix) : single use, 1 minute, created to read the page of a mailing.
 			 * - internal user token in clear : only with the 'j_token' parameter (legacy mailing link).
 			 */
 			String token = request.getParameter(IUserFactory.TOKEN_PARAM);
@@ -908,6 +909,15 @@ public class CatchAllFilter implements Filter {
 						accessToken = token;
 					}
 					token = null;
+				} else if (GlobalContext.isMailingToken(token)) {
+					/* mailing token : single use, 1 minute (see MailingModuleContext.sendMailing) */
+					String realToken = globalContext.consumeMailingToken(token);
+					if (realToken == null) {
+						logger.warning("mailing token refused (unknown, expired or already used) context:" + globalContext.getContextKey() + " IP:" + request.getRemoteAddr());
+					} else {
+						logger.info("mailing token consumed context:" + globalContext.getContextKey());
+					}
+					token = realToken;
 				} else {
 					String realToken = globalContext.convertOneTimeToken(token);
 					if (realToken != null) {
