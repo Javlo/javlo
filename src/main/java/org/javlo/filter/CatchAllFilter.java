@@ -885,9 +885,9 @@ public class CatchAllFilter implements Filter {
 			/*
 			 * token login :
 			 * - access token (bearer) : header 'Authorization: Bearer' or 'X-Javlo-Token' (api, files...).
-			 * - one time token (created by the server for pdf, eml, download...) : header or 'j_token' parameter.
+			 * - one time token ('ot1_' prefix, created by the server for pdf, eml, download...) : single use, 5 minutes, header or 'j_token' parameter.
 			 * - mailing token ('mt1_' prefix) : single use, 1 minute, created to read the page of a mailing.
-			 * - internal user token in clear : only with the 'j_token' parameter (legacy mailing link).
+			 * - the internal user token (no expiration) is never accepted.
 			 */
 			String token = request.getParameter(IUserFactory.TOKEN_PARAM);
 			boolean tokenFromParam = token != null;
@@ -918,14 +918,17 @@ public class CatchAllFilter implements Filter {
 						logger.info("mailing token consumed context:" + globalContext.getContextKey());
 					}
 					token = realToken;
-				} else {
+				} else if (GlobalContext.isOneTimeToken(token)) {
+					/* one time token : single use, 5 minutes (pdf, eml, download, mobile...) */
 					String realToken = globalContext.convertOneTimeToken(token);
-					if (realToken != null) {
-						token = realToken;
-					} else if (!tokenFromParam) {
-						logger.warning("bearer token refused (not an access token, nor a one time token) : " + token.length() + "#");
-						token = null;
+					if (realToken == null) {
+						logger.warning("one time token refused (unknown, expired or already used) context:" + globalContext.getContextKey() + " IP:" + request.getRemoteAddr());
 					}
+					token = realToken;
+				} else {
+					/* the internal user token is never accepted from the network (no expiration) */
+					logger.warning("token refused (not an access token, nor a one time token, nor a mailing token) from " + (tokenFromParam ? "'j_token' parameter" : "header") + " #" + token.length() + " IP:" + request.getRemoteAddr());
+					token = null;
 				}
 				if (token != null) {
 					logger.info("try log with token #=" + token.length());

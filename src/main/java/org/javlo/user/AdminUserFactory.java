@@ -248,7 +248,7 @@ public class AdminUserFactory extends UserFactory {
 		if (outUser == null) {
 			List<IUserInfo> users = getUserInfoList();
 			for (IUserInfo user : users) {
-				if (user.getToken() != null && user.getToken().equals(token)) {
+				if (org.javlo.security.TokenEncryption.tokenEquals(user.getToken(), token)) {
 					outUser = new User(user);
 				}
 			}

@@ -1050,3 +1050,14 @@ Security in case of vulnerabilities.
 - Template : Security update + optimisation (2.3.8.1)
 ### Fixed
 - copy/paste component : keep repeat value
+## [Unreleased] - 05/12/2026
+### Security
+- user internal token (no expiration) is never accepted from the network anymore ('j_token' parameter or header) : use an access token (Bearer) for the API.
+- one time tokens (pdf, eml, download, mobile) : single use, 5 minutes (was reusable during 1 hour), prefix 'ot1_'.
+- mailing : the page of the mailing is read with a single use token of 1 minute (prefix 'mt1_'), the internal user token is never sent (send and preview).
+- token comparison in constant time.
+### Fixed
+- mailing not sent when created by a user defined in the static config (ex: admin) : the page was read as anonymous, content.txt was not created and the mailing was ignored.
+### Added
+- smtp timeout on connection, read and write (static config 'mail.smtp.timeout.second', default 30).
+- mailing logs : mailing folder check, ignored mailing (missing file), smtp connection, each mail sent, http code of the page read for the mailing.

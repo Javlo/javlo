@@ -234,7 +234,7 @@ public class DataAction implements IAction {
 	}
 
 	public static String performOneTimeToken(ContentContext ctx, User user) {
-		if (user != null) {
+		if (user != null && !StringHelper.isEmpty(user.getUserInfo().getToken())) {
 			GlobalContext globalContext = GlobalContext.getInstance(ctx.getRequest());
 			String token = globalContext.createOneTimeToken(user.getUserInfo().getToken());
 			ctx.getAjaxData().put("token", token);

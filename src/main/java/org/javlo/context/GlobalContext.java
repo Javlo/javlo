@@ -920,7 +920,7 @@ public class GlobalContext implements Serializable, IPrintInfo {
 
 	private AppendableTextFile specialLogFile = null;
 
-	private final Map<String, String> oneTimeTokens = Collections.synchronizedMap(new TimeMap<String, String>(60 * 60));
+	private final Map<String, String> oneTimeTokens = Collections.synchronizedMap(new TimeMap<String, String>(ONE_TIME_TOKEN_LIFETIME_SECOND, 10000));
 
 	private final TimeMap<String, String> pageTimeToken = new TimeMap<String, String>(60 * 60 * 24 * 90);
 
@@ -4028,18 +4028,32 @@ public class GlobalContext implements Serializable, IPrintInfo {
 
 	}
 
+	public static final String ONE_TIME_TOKEN_PREFIX = "ot1_";
+
+	public static final int ONE_TIME_TOKEN_LIFETIME_SECOND = 5 * 60;
+
+	/**
+	 * create a one time token (pdf, eml, download, mobile...) : single use, expires after ONE_TIME_TOKEN_LIFETIME_SECOND.
+	 * The internal user token is never sent on the network.
+	 * @param token the internal user token
+	 */
 	public String createOneTimeToken(String token) {
-		String newToken = StringHelper.getRandomIdBase64();
+		if (StringHelper.isEmpty(token)) {
+			throw new IllegalArgumentException("user token is empty");
+		}
+		byte[] raw = new byte[32];
+		MAILING_TOKEN_RANDOM.nextBytes(raw);
+		String newToken = ONE_TIME_TOKEN_PREFIX + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
 		oneTimeTokens.put(newToken, token);
 		return newToken;
 	}
 
+	/**
+	 * @deprecated a one time token is single use, use createOneTimeToken.
+	 */
+	@Deprecated
 	public String getOneTimeToken(String token) {
-		String oneTimeToken = oneTimeTokens.get(token);
-		if (oneTimeToken == null) {
-			oneTimeToken = createOneTimeToken(token);
-		}
-		return oneTimeToken;
+		return createOneTimeToken(token);
 	}
 
 	private File getTokenPageFile() {
@@ -4077,11 +4091,23 @@ public class GlobalContext implements Serializable, IPrintInfo {
 		return pageTimeToken.get(token);
 	}
 
+	/**
+	 * consume a one time token : return the internal user token and remove the one time token (single use).
+	 * @return the user token, null if the token is unknown, expired or already used.
+	 */
 	public String convertOneTimeToken(String token) {
-		if (token == null) {
+		if (token == null || !token.startsWith(ONE_TIME_TOKEN_PREFIX)) {
 			return null;
 		}
-		return oneTimeTokens.get(token);
+		synchronized (oneTimeTokens) {
+			String userToken = oneTimeTokens.get(token);
+			oneTimeTokens.remove(token);
+			return userToken;
+		}
+	}
+
+	public static boolean isOneTimeToken(String token) {
+		return token != null && token.startsWith(ONE_TIME_TOKEN_PREFIX);
 	}
 
 	public static final String MAILING_TOKEN_PREFIX = "mt1_";

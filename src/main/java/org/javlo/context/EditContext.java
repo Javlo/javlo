@@ -383,7 +383,7 @@ public class EditContext implements Serializable {
 		}
 		logger.info("try hard login by token.");
 		for (User user : staticConfig.getEditUsers().values()) {
-			if (user != null && user.getUserInfo().getToken().equals(token)) {
+			if (user != null && org.javlo.security.TokenEncryption.tokenEquals(user.getUserInfo().getToken(), token)) {
 				IUserInfo ui = user.getUserInfo();
 				ui.setRoles(new HashSet<String>(Arrays.asList(new String[] { AdminUserSecurity.GENERAL_ADMIN, AdminUserSecurity.FULL_CONTROL_ROLE })));
 				editUser = new User(ui);

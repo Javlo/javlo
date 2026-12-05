@@ -120,8 +120,10 @@ public class Persistence extends AbstractModuleAction {
 			beans.add(new ExportBean(type, csvURL, excelURL));
 		}
 		ctx.getRequest().setAttribute("exportLinks", beans);
-		if (ctx.getCurrentUser().getUserInfo().getToken() != null) {
-			ctx.getRequest().setAttribute("token", globalContext.getOneTimeToken(ctx.getCurrentUser().getUserInfo().getToken()));
+		if (!StringHelper.isEmpty(ctx.getCurrentUser().getUserInfo().getToken())) {
+			/* one time token : single use, one token by link */
+			ctx.getRequest().setAttribute("token", globalContext.createOneTimeToken(ctx.getCurrentUser().getUserInfo().getToken()));
+			ctx.getRequest().setAttribute("tokenAll", globalContext.createOneTimeToken(ctx.getCurrentUser().getUserInfo().getToken()));
 		}
 
 		File genericFileFolder = new File(URLHelper.mergePath(globalContext.getDataFolder(), globalContext.getStaticConfig().getStaticFolder(), SmartGenericForm.FOLDER));

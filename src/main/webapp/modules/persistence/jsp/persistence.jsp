@@ -10,7 +10,7 @@
 	</li>	
 	<li>
 		<a href="${downloadAll}">${i18n.edit['edit.link.download-static']}</a>
-		<c:if test="${not empty token}"><a class="token" href="${downloadAll}?j_token=${token}">[${i18n.edit['edit.link.token-download']}]</a></c:if>
+		<c:if test="${not empty tokenAll}"><a class="token" href="${downloadAll}?j_token=${tokenAll}">[${i18n.edit['edit.link.token-download']}]</a></c:if>
 	</li>
 	<li>
 		<a class="popup" href="${info.absoluteLocalURLPrefix}${currentModule.path}/jsp/upload.jsp?editTemplateURL=${info.editTemplateURL}&currentURL=${info.currentURL}" title="${i18n.edit['edit.action.upload']}"><span>${i18n.edit['edit.action.upload']}</span></a>

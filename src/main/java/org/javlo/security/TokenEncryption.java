@@ -80,6 +80,17 @@ public class TokenEncryption {
 		}
 	}
 
+	/**
+	 * compare two tokens in constant time (no timing attack).
+	 * @return true if both tokens are not empty and equal.
+	 */
+	public static boolean tokenEquals(String a, String b) {
+		if (StringHelper.isEmpty(a) || StringHelper.isEmpty(b)) {
+			return false;
+		}
+		return java.security.MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8));
+	}
+
 	public static boolean isEncrypted(String value) {
 		return value != null && value.startsWith(PREFIX);
 	}

@@ -329,29 +329,7 @@ public class MailingModuleContext extends AbstractModuleContext {
 		if (sc.getApplicationLogin() != null) {
 			content = NetHelper.readPageForMailing(url, sc.getApplicationLogin(), sc.getApplicationPassword());
 		} else {
-			String login = ctx.getCurrentEditUser().getLogin();
-			AdminUserFactory adminUserFactory = AdminUserFactory.createUserFactory(globalContext, ctx.getRequest().getSession());
-			User user = adminUserFactory.getUser(login);
-			String token = null;
-			if (user != null) {
-				/** token created and stored (encrypted) if not exist **/
-				token = adminUserFactory.getTokenCreateIfNotExist(user);
-			} else {
-				/** user defined in the static config (ex: admin), not in the admin user list : use its in memory token (see EditContext.hardLoginByToken) **/
-				User hardUser = sc.getEditUsers().get(login);
-				if (hardUser != null && hardUser.getUserInfo() != null && !StringHelper.isEmpty(hardUser.getUserInfo().getToken())) {
-					token = hardUser.getUserInfo().getToken();
-				}
-			}
-			if (StringHelper.isEmpty(token)) {
-				logger.severe("no token found for user '" + login + "', the page will be read as anonymous : " + url);
-				token = null;
-			} else {
-				/** the user token is never sent : single use token, 1 minute **/
-				token = globalContext.createMailingToken(token);
-				logger.info("read page for mailing with a single use token of user '" + login + "' (" + (user != null ? "admin user" : "static config user") + ")");
-			}
-			content = NetHelper.readPageForMailing(url, token);
+			content = NetHelper.readPageForMailing(url, createMailingToken(ctx, url));
 		}
 		if (StringHelper.isEmpty(content)) {
 			logger.severe("error on read (content " + (content == null ? "null" : "empty") + ", mailing will be ignored by the mailing thread) : " + url);
@@ -379,6 +357,35 @@ public class MailingModuleContext extends AbstractModuleContext {
 		} else {
 			m.store(ctx.getRequest().getSession().getServletContext());	
 		}		
+	}
+
+	/**
+	 * create a mailing token (single use, 1 minute) for the current edit user, used by the server to read the page of the mailing.
+	 * The internal user token is never sent on the network.
+	 * @return the mailing token, null if no token found for the user (the page will be read as anonymous).
+	 */
+	public static String createMailingToken(ContentContext ctx, Object url) throws IOException {
+		GlobalContext globalContext = ctx.getGlobalContext();
+		String login = ctx.getCurrentEditUser().getLogin();
+		AdminUserFactory adminUserFactory = AdminUserFactory.createUserFactory(globalContext, ctx.getRequest().getSession());
+		User user = adminUserFactory.getUser(login);
+		String token = null;
+		if (user != null) {
+			/** token created and stored (encrypted) if not exist **/
+			token = adminUserFactory.getTokenCreateIfNotExist(user);
+		} else {
+			/** user defined in the static config (ex: admin), not in the admin user list : use its in memory token (see EditContext.hardLoginByToken) **/
+			User hardUser = globalContext.getStaticConfig().getEditUsers().get(login);
+			if (hardUser != null && hardUser.getUserInfo() != null && !StringHelper.isEmpty(hardUser.getUserInfo().getToken())) {
+				token = hardUser.getUserInfo().getToken();
+			}
+		}
+		if (StringHelper.isEmpty(token)) {
+			logger.severe("no token found for user '" + login + "', the page will be read as anonymous : " + url);
+			return null;
+		}
+		logger.info("read page for mailing with a single use token of user '" + login + "' (" + (user != null ? "admin user" : "static config user") + ")");
+		return globalContext.createMailingToken(token);
 	}
 
 	public String getStructuredRecipients() {
