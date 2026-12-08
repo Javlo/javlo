@@ -93,6 +93,17 @@ public class ResourcePathSecurityTest extends TestCase {
 		assertTrue(servable("/static/galleries/summer/1.jpg"));
 	}
 
+	/** a logged back-office user may download the form results, nothing else */
+	public void testEditorReachesFormResultsOnly() throws Exception {
+		Set<String> editorPaths = new LinkedHashSet<String>(Arrays.asList("/static/" + GenericForm.DYNAMIC_FORM_RESULT_FOLDER));
+		assertTrue(ResourcePathSecurity.isServableToEditor(PUBLIC_PATHS, privatePaths, editorPaths, true, "/static/dynamic-form-result/2026/eir.xlsx"));
+		assertFalse(ResourcePathSecurity.isServableToEditor(PUBLIC_PATHS, privatePaths, editorPaths, true, "/static/" + BasketPersistenceService.FOLDER + "/basket.csv"));
+		assertFalse(ResourcePathSecurity.isServableToEditor(PUBLIC_PATHS, privatePaths, editorPaths, true, "/users/view/users-list.csv"));
+		assertFalse(ResourcePathSecurity.isServableToEditor(PUBLIC_PATHS, privatePaths, editorPaths, true, "/persitence/content_2.xml"));
+		/* the anonymous policy is unchanged */
+		assertFalse(servable("/static/dynamic-form-result/2026/eir.xlsx"));
+	}
+
 	public void testHiddenFilesAreRefused() throws Exception {
 		assertFalse(servable("/static/.htaccess"));
 		assertFalse(servable("/.ssh/id_rsa"));

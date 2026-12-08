@@ -258,6 +258,40 @@ public class ResourcePathSecurity {
 	 *         confirm the existence of the resource).
 	 */
 	public static File resolvePublicFile(StaticConfig staticConfig, String dataFolder, String relativePath) {
+		return resolveFile(staticConfig, dataFolder, relativePath, false);
+	}
+
+	/**
+	 * private folders that a logged back-office user may still download, as the
+	 * results of the forms (exported as csv/xlsx from the edit module). They stay
+	 * refused to anonymous visitors.
+	 */
+	public static Set<String> getEditorPaths(StaticConfig staticConfig) {
+		Set<String> out = new LinkedHashSet<String>();
+		out.add(normalize(staticConfig.getStaticFolder()) + '/' + GenericForm.DYNAMIC_FORM_RESULT_FOLDER);
+		return out;
+	}
+
+	/**
+	 * policy for a logged back-office user : the editor paths are removed from
+	 * the deny-list, every other private path stays refused.
+	 */
+	public static boolean isServableToEditor(Set<String> publicPaths, Set<String> privatePaths, Set<String> editorPaths, boolean strict, String relativePath) {
+		Set<String> privateForEditor = new LinkedHashSet<String>(privatePaths);
+		privateForEditor.removeAll(editorPaths);
+		return isServable(publicPaths, privateForEditor, strict, relativePath);
+	}
+
+	/**
+	 * as {@link #resolvePublicFile(StaticConfig, String, String)}, for a request
+	 * of a logged back-office user : the editor paths (form results) are
+	 * reachable too.
+	 */
+	public static File resolveEditorFile(StaticConfig staticConfig, String dataFolder, String relativePath) {
+		return resolveFile(staticConfig, dataFolder, relativePath, true);
+	}
+
+	private static File resolveFile(StaticConfig staticConfig, String dataFolder, String relativePath, boolean editor) {
 		if (staticConfig == null || dataFolder == null || relativePath == null) {
 			return null;
 		}
@@ -271,7 +305,13 @@ public class ResourcePathSecurity {
 		 * is refused, and not only the paths escaping the data folder.
 		 */
 		String resolvedPath = relativize(base, file);
-		if (!isServable(staticConfig, resolvedPath)) {
+		boolean servable;
+		if (editor) {
+			servable = isServableToEditor(getPublicPaths(staticConfig), getPrivatePaths(staticConfig), getEditorPaths(staticConfig), staticConfig.isResourcePathStrict(), resolvedPath);
+		} else {
+			servable = isServable(staticConfig, resolvedPath);
+		}
+		if (!servable) {
 			logger.warning("access refused to private resource : '" + relativePath + "' (resolved : " + resolvedPath + ")");
 			return null;
 		}

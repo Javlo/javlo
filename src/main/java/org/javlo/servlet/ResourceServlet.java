@@ -112,6 +112,27 @@ public class ResourceServlet extends HttpServlet {
 	}
 
 	/**
+	 * access refused to an anonymous visitor : when the context defines a login
+	 * page (special config 'security.forward-login-url'), send him there with the
+	 * requested url, so he lands back on the resource after the login (see
+	 * CatchAllFilter). Otherwise, or when somebody is already logged, answer 403.
+	 */
+	private static void refuseAccess(HttpServletRequest request, HttpServletResponse response, GlobalContext globalContext, boolean logged) throws IOException {
+		String loginURL = globalContext.getSpecialConfig().getResourceForwardLoginURL();
+		if (logged || StringHelper.isEmpty(loginURL) || !"GET".equalsIgnoreCase(request.getMethod())) {
+			response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+			return;
+		}
+		String backURL = request.getRequestURI();
+		if (!StringHelper.isEmpty(request.getQueryString())) {
+			backURL = backURL + '?' + request.getQueryString();
+		}
+		logger.info("access refused to anonymous visitor, forward to login : " + backURL);
+		NetHelper.setAfterLoginRedirect(request.getSession(), backURL);
+		response.sendRedirect(URLHelper.addParam(loginURL, NetHelper.FORWARD_URL_AFTER_LOGIN_PARAM, backURL));
+	}
+
+	/**
 	 * get the text and the picture and build a button
 	 */
 	protected void processRequest(HttpServletRequest request, HttpServletResponse response) throws IOException {
@@ -247,11 +268,18 @@ public class ResourceServlet extends HttpServlet {
 			} else {
 				response.setContentType(ResourceHelper.getFileExtensionToMineType(fileExt));
 			}
+			User adminUser = AdminUserFactory.createUserFactory(ctx.getGlobalContext(), request.getSession()).getCurrentUser(request.getSession());
+			User viewUser = UserFactory.createUserFactory(ctx.getGlobalContext(), request.getSession()).getCurrentUser(globalContext, request.getSession());
+			boolean logged = adminUser != null || viewUser != null;
 			if (FilenameUtils.removeExtension(pathInfo).equals(SmartGenericForm.FOLDER)) {
 				File dir = new File(URLHelper.mergePath(globalContext.getDataFolder(), globalContext.getStaticConfig().getStaticFolder(), SmartGenericForm.FOLDER));
-				StaticInfo info = StaticInfo.getInstance(ctx, dir);
-				if (!dir.exists() || !info.canRead(ctx, UserFactory.createUserFactory(ctx.getGlobalContext(), request.getSession()).getCurrentUser(globalContext, request.getSession()), request.getParameter(ImageTransformServlet.RESOURCE_TOKEN_KEY))) {
+				if (!dir.exists()) {
 					response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+					return;
+				}
+				StaticInfo info = StaticInfo.getInstance(ctx, dir);
+				if (!info.canRead(ctx, viewUser, request.getParameter(ImageTransformServlet.RESOURCE_TOKEN_KEY))) {
+					refuseAccess(request, response, globalContext, logged);
 					return;
 				}
 				CSVFactory outCSV = new CSVFactory(new String[0][]);
@@ -284,22 +312,35 @@ public class ResourceServlet extends HttpServlet {
 			 */
 			File resolvedFile;
 			if (contextDataFolder) {
-				resolvedFile = ResourcePathSecurity.resolvePublicFile(staticConfig, dataFolder, resourceURI);
+				if (adminUser != null) {
+					/* a back-office user may download the form results */
+					resolvedFile = ResourcePathSecurity.resolveEditorFile(staticConfig, dataFolder, resourceURI);
+				} else {
+					resolvedFile = ResourcePathSecurity.resolvePublicFile(staticConfig, dataFolder, resourceURI);
+				}
 			} else {
 				resolvedFile = ResourcePathSecurity.resolveInside(new File(dataFolder), resourceURI);
 			}
 			if (resolvedFile == null) {
 				logger.warning("access refused : " + request.getRequestURI());
-				response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+				/*
+				 * the login page is proposed only when a back-office login would
+				 * open the path (form results), never for the other private paths.
+				 */
+				if (contextDataFolder && adminUser == null && ResourcePathSecurity.resolveEditorFile(staticConfig, dataFolder, resourceURI) != null) {
+					refuseAccess(request, response, globalContext, logged);
+				} else {
+					response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+				}
 				return;
 			}
 
 			{
 				File file = resolvedFile;
 				StaticInfo info = StaticInfo.getInstance(ctx, file);
-				if (AdminUserFactory.createUserFactory(ctx.getGlobalContext(), request.getSession()).getCurrentUser(request.getSession()) == null) {
-					if (!info.canRead(ctx, UserFactory.createUserFactory(ctx.getGlobalContext(), request.getSession()).getCurrentUser(globalContext, request.getSession()), request.getParameter(ImageTransformServlet.RESOURCE_TOKEN_KEY))) {
-						response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+				if (adminUser == null) {
+					if (!info.canRead(ctx, viewUser, request.getParameter(ImageTransformServlet.RESOURCE_TOKEN_KEY))) {
+						refuseAccess(request, response, globalContext, logged);
 						return;
 					}
 				}
