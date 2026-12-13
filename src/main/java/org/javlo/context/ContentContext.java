@@ -11,6 +11,9 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import org.javlo.component.core.AbstractVisualComponent;
 import org.javlo.component.core.ComponentBean;
+import org.javlo.component.core.ContentElementList;
+import org.javlo.component.core.IContentVisualComponent;
+import org.javlo.component.core.Unknown;
 import org.javlo.config.StaticConfig;
 import org.javlo.helper.*;
 import org.javlo.helper.AjaxHelper.ScheduledRender;
@@ -417,6 +420,7 @@ public class ContentContext {
 				if (!ctx.isPreview() || !editContext.isPreviewEditionMode()) {
 					try {
 						MenuElement page = ctx.getCurrentPage(true);
+						MenuElement requestedPage = page;
 						if (page != null) {
 							while (page != null && !page.isRealContentAnyLanguage(ctx) && page.getChildMenuElements().size() > 0) {
 								Iterator<MenuElement> children = page.getChildMenuElements().iterator();
@@ -427,6 +431,9 @@ public class ContentContext {
 							}
 							if (page != null) {
 								if (page.isRealContentAnyLanguage(ctx)) {
+									if (requestedPage != page) {
+										logRedirectToChild(ctx, requestedPage, page);
+									}
 									ctx.setCurrentPageCached(page);
 									ctx.setPath(page.getPath());
 								}
@@ -465,6 +472,42 @@ public class ContentContext {
 			}
 		} catch (RuntimeException e) {
 			e.printStackTrace();
+		}
+	}
+
+	/**
+	 * diagnostic : a page without real content is replaced by a child page. Log the components of the requested page
+	 * to detect a page wrongly considered as empty (e.g. 'unknow' component).
+	 */
+	private static final Set<String> REDIRECT_TO_CHILD_LOGGED = Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
+
+	private static void logRedirectToChild(ContentContext ctx, MenuElement requestedPage, MenuElement targetPage) {
+		/* log once by page (normal empty "folder" pages redirect on every request) */
+		String logKey = ctx.getGlobalContext().getContextKey() + '_' + ctx.getRenderMode() + '_' + requestedPage.getId() + '_' + targetPage.getId();
+		if (REDIRECT_TO_CHILD_LOGGED.size() > 10000 || !REDIRECT_TO_CHILD_LOGGED.add(logKey)) {
+			return;
+		}
+		try {
+			Map<String, Integer> types = new TreeMap<>();
+			for (ComponentBean bean : requestedPage.getContent()) {
+				if (bean != null) {
+					String key = bean.getLanguage() + ':' + bean.getArea() + ':' + bean.getType();
+					types.merge(key, 1, Integer::sum);
+				}
+			}
+			StringBuilder unknown = new StringBuilder();
+			ContentContext noAreaCtx = new ContentContext(ctx);
+			noAreaCtx.setArea(null);
+			ContentElementList content = requestedPage.getContent(noAreaCtx);
+			while (content.hasNext(noAreaCtx)) {
+				IContentVisualComponent comp = content.next(noAreaCtx);
+				if (comp instanceof Unknown) {
+					unknown.append(comp.getId()).append('[').append(comp.getType()).append("] ");
+				}
+			}
+			logger.warning("page without real content, redirect to child : site=" + ctx.getGlobalContext().getContextKey() + " mode=" + ctx.getRenderMode() + " lg=" + ctx.getRequestContentLanguage() + " requested=" + requestedPage.getPath() + " target=" + targetPage.getPath() + " components=" + types + (unknown.length() > 0 ? " UNKNOWN=" + unknown : ""));
+		} catch (Exception e) {
+			logger.warning("error on log redirect to child : " + e.getMessage());
 		}
 	}
 

@@ -563,8 +563,13 @@ public class ContentService implements IPrintInfo {
 			return null;
 		}
 		IContentVisualComponent component = components.get(getComponentKey(ctx, id));
-		if (component == null) {
-			components.remove(getComponentKey(ctx, id));
+		if (component instanceof Unknown) {
+			/*
+			 * Unknown.INSTANCE is a negative cache entry for getComponentNoRealContentType and
+			 * an Unknown component can be a temporary state (type not loaded yet) : never use it
+			 * as the real component, otherwise the page lost his content until the next restart.
+			 */
+			return null;
 		}
 		return component;
 	}
@@ -1025,6 +1030,10 @@ public class ContentService implements IPrintInfo {
 	}
 
 	public void setCachedComponent(ContentContext ctx, IContentVisualComponent comp) throws Exception {
+		if (comp instanceof Unknown) {
+			/* type not found (can be temporary, e.g. template not loaded) : retry on next creation */
+			return;
+		}
 		components.put(getComponentKey(ctx, comp.getId()), comp);
 	}
 

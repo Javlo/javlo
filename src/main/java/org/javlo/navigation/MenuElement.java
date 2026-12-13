@@ -3136,7 +3136,7 @@ public class MenuElement implements Serializable, IPrintInfo, IRestItem, ITaxono
 			localContentElementList = new ContentElementList(componentBean, ctx, this, false);
 		} else if (localContentElementList == null || !ctx.isAsViewMode()) {
 			localContentElementList = new ContentElementList(componentBean, ctx, this, false);
-			if (!ctx.isFree()) { // no reference to template >>> some component can be absent
+			if (!ctx.isFree() && !isContainsUnknown(localContentElementList)) { // no reference to template >>> some component can be absent
 				getContentElementListMap().put(ctx.getRequestContentLanguage(), localContentElementList);
 			}
 			logger.fine("update local content  - # component : " + localContentElementList.size(ctx) + " (ctx:" + ctx + ")");
@@ -3145,6 +3145,18 @@ public class MenuElement implements Serializable, IPrintInfo, IRestItem, ITaxono
 		localContentElementList.initialize(ctx);
 
 		return localContentElementList;
+	}
+
+	/**
+	 * an Unknown component can be a temporary state (type not loaded yet at startup) : a list with it must not be cached.
+	 */
+	private static boolean isContainsUnknown(ContentElementList list) {
+		for (IContentVisualComponent comp : list.getContentElements()) {
+			if (comp instanceof Unknown) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public ContentElementList getLocalContentCopy(ContentContext ctx) throws Exception {
