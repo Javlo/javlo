@@ -562,16 +562,12 @@ public class ContentService implements IPrintInfo {
 		if (id == null || !ctx.isComponentCache()) {
 			return null;
 		}
-		IContentVisualComponent component = components.get(getComponentKey(ctx, id));
-		if (component instanceof Unknown) {
-			/*
-			 * Unknown.INSTANCE is a negative cache entry for getComponentNoRealContentType and
-			 * an Unknown component can be a temporary state (type not loaded yet) : never use it
-			 * as the real component, otherwise the page lost his content until the next restart.
-			 */
-			return null;
-		}
-		return component;
+		/*
+		 * Unknown.INSTANCE is a negative cache entry for getComponentNoRealContentType and an Unknown component can be
+		 * a temporary state (type not loaded yet) : never use it as the real component, otherwise the page lost his
+		 * content until the next restart.
+		 */
+		return getCachedComponentOrNull(ctx, id);
 	}
 
 	public IContentVisualComponent getComponentNoRealContentType(ContentContext ctx, String id) throws Exception {
@@ -602,17 +598,30 @@ public class ContentService implements IPrintInfo {
 		if (id == null) {
 			return null;
 		}
-		IContentVisualComponent component = components.get(getComponentKey(ctx, id));
+		IContentVisualComponent component = getCachedComponentOrNull(ctx, id);
 		if (component == null) {
 			component = searchComponent(ctx, getNavigation(ctx), id, false);
-			if (component != null) {
-				components.put(getComponentKey(ctx, id), component);
-			}
-		}
-		if (component == null) {
-			components.remove(getComponentKey(ctx, id));
+			putCachedComponent(ctx, id, component);
 		}
 		return component;
+	}
+
+	/**
+	 * component from cache, null if absent or Unknown (Unknown is a negative cache entry or a temporary state, never a
+	 * valid result).
+	 */
+	private IContentVisualComponent getCachedComponentOrNull(ContentContext ctx, String id) {
+		IContentVisualComponent component = components.get(getComponentKey(ctx, id));
+		if (component instanceof Unknown) {
+			return null;
+		}
+		return component;
+	}
+
+	private void putCachedComponent(ContentContext ctx, String id, IContentVisualComponent component) {
+		if (component != null && !(component instanceof Unknown)) {
+			components.put(getComponentKey(ctx, id), component);
+		}
 	}
 
 	public List<IContentVisualComponent> getComponentByType(ContentContext ctx, String type) throws Exception {
@@ -629,7 +638,7 @@ public class ContentService implements IPrintInfo {
 		if (id == null) {
 			return null;
 		}
-		IContentVisualComponent component = components.get(getComponentKey(ctx, id));
+		IContentVisualComponent component = getCachedComponentOrNull(ctx, id);
 		GlobalContext globalContext = GlobalContext.getInstance(ctx.getRequest());
 		Iterator<String> languages = globalContext.getContentLanguages().iterator();
 
@@ -637,12 +646,7 @@ public class ContentService implements IPrintInfo {
 			ContentContext localContext = new ContentContext(ctx);
 			localContext.setRequestContentLanguage(languages.next());
 			component = searchComponent(localContext, getNavigation(localContext), id, true);
-			if (component != null) {
-				components.put(getComponentKey(ctx, id), component);
-			}
-		}
-		if (component == null) {
-			components.remove(getComponentKey(ctx, id));
+			putCachedComponent(ctx, id, component);
 		}
 		return component;
 	}
