@@ -312,13 +312,19 @@ public class ContentContext {
 						MenuElement menu = content.getNavigation(ctx);
 						if (menu != null) {
 							menu = menu.searchChild(ctx);
-							if ((menu != null) && (!menu.getChildMenuElements().isEmpty())) {
-								ctx.setPath(menu.getChildMenuElements().iterator().next().getPath());
-								if (!content.contentExistForContext(ctx)) {
-									if (!menu.getChildMenuElements().iterator().next().getChildMenuElements().isEmpty()) {
-										ctx.setPath(menu.getChildMenuElements().iterator().next().getChildMenuElements().iterator().next().getPath());
-									}
+							/*
+							 * contentExistForContext can be false because the page was not found (ex: url cache not
+							 * ready just after a restart) : check the real content of the page found, and of the child
+							 * (contentExistForContext is cached in the ctx and is not updated by setPath).
+							 */
+							if (menu != null && !menu.getChildMenuElements().isEmpty() && !menu.isRealContent(ctx)) {
+								MenuElement target = menu.getChildMenuElements().iterator().next();
+								if (!target.isRealContent(ctx) && !target.getChildMenuElements().isEmpty()) {
+									target = target.getChildMenuElements().iterator().next();
 								}
+								logRedirectToChild(ctx, menu, target);
+								ctx.setPath(target.getPath());
+								ctx.contentExistForContext = null;
 							}
 						}
 					}
