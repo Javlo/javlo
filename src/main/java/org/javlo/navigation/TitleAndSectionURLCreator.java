@@ -82,7 +82,7 @@ public class TitleAndSectionURLCreator extends AbstractURLFactory {
 		MenuElement sectionPage = getSectionPage(currentPage);
 		if (sectionPage != null) {
 			String subtitle = sectionPage.getTitle(freeCtx);
-			subtitle =  StringEscapeUtils.unescapeHtml4(subtitle);
+ 			subtitle = cleanString(subtitle);
 			subtitle = StringHelper.createI18NURL(subtitle);
 			url = URLHelper.mergePath(subtitle, url);
 		}
