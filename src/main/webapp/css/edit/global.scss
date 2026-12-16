@@ -190,6 +190,29 @@ input {
 			margin-right: var(--main-sep);
 			background-color: #ffffff;
 			align-items: center;
+			position: relative;
+			.edit-template {
+				position: absolute;
+				top: 4px;
+				left: 4px;
+				z-index: 2;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				width: 26px;
+				height: 26px;
+				border-radius: 50%;
+				background-color: rgba(255, 255, 255, 0.9);
+				border: 1px #dddddd solid;
+				color: #555555;
+				font-size: 12px;
+				cursor: pointer;
+				&:hover {
+					color: #ffffff;
+					background-color: var(--action-color);
+					border-color: var(--action-color);
+				}
+			}
 			img, .no-image {
 				max-height: calc(var(--image-width) - 2rem);
 				max-width: var(--image-width);

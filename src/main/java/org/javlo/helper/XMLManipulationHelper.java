@@ -1191,8 +1191,9 @@ public class XMLManipulationHelper {
         out.println("request.send(fd);");
         out.println("window.close();");
         out.println("return false;");
-        out.println("}");
-        out.println("window.onload = function() { setTimeout(function() { html2canvas(document.querySelector('body')).then(canvas => {__uploadScreenshot(canvas)})}, 1200)}");
+        // ';' is required : the page can be rendered on one line (newlines removed), "} window.onload" is a syntax error.
+        out.println("};");
+        out.println("window.addEventListener('load', function() { setTimeout(function() { html2canvas(document.querySelector('body')).then(function(canvas) {__uploadScreenshot(canvas);}); }, 1200); });");
         out.println("</script><%}%>");
         out.close();
         return new String(outStream.toByteArray());

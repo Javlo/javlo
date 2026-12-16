@@ -99,7 +99,8 @@ public class CreateArticleWidthTemplates implements IInteractiveMacro, IAction {
                 if (scFile.exists()) {
                     screenshotUrl = URLHelper.createFileURL(ctx, scFile);
                 }
-                js.append(subSep + "['" + Encode.forJavaScriptAttribute(page.getName() )+ "','" + Encode.forJavaScriptAttribute(page.getName()) + "', '" + screenshotUrl + "']");
+                String editUrl = URLHelper.createURL(ctx.getContextWithOtherRenderMode(ContentContext.PREVIEW_MODE), page);
+                js.append(subSep + "['" + Encode.forJavaScriptAttribute(page.getName() )+ "','" + Encode.forJavaScriptAttribute(page.getName()) + "', '" + screenshotUrl + "', '" + Encode.forJavaScriptAttribute(editUrl) + "']");
                 subSep = ",";
                 found = true;
             }

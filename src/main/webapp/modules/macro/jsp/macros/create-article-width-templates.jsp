@@ -94,6 +94,19 @@ ${js}
 				option.innerHTML = '<div class="no-image">no screenshot</div><div class=\"name\">'
 						+ layouts[i][1] + '</div>';
 			}
+			if (layouts[i][3] && layouts[i][3].length > 0) {
+				var edit = document.createElement("span");
+				edit.setAttribute("class", "edit-template");
+				edit.setAttribute("title", "edit template page");
+				edit.setAttribute("data-url", layouts[i][3]);
+				edit.innerHTML = '<i class="bi bi-pencil-fill"></i>';
+				edit.addEventListener("click", function(e) {
+					e.preventDefault();
+					e.stopPropagation();
+					window.top.location.href = this.getAttribute("data-url");
+				});
+				option.appendChild(edit);
+			}
 			layout.appendChild(option);
 		}
 	}
