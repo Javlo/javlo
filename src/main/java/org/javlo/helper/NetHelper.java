@@ -285,10 +285,46 @@ public class NetHelper {
 		return null;
 	}
 
+	/**
+	 * read a page, follow the redirections (also http -> https).
+	 * A single request by url : the url can contain a single use token (one time token, mailing token), it must never be requested twice
+	 * (a first request to resolve the redirections, then a second to read the content, consumes the token and the content is read as anonymous).
+	 */
 	public static String readPageGet(URL url) throws Exception {
-		url = followURL(url);
-		URLConnection conn = url.openConnection();
-		return readPageGet(conn, true);
+		for (int countRedirect = 0; countRedirect < 32; countRedirect++) {
+			URLConnection conn = url.openConnection();
+			if (!(conn instanceof HttpURLConnection)) {
+				return readPageGet(conn, false);
+			}
+			HttpURLConnection httpConn = (HttpURLConnection) conn;
+			httpConn.setInstanceFollowRedirects(false);
+			httpConn.setRequestProperty("User-Agent", MOZILLA_USER_AGENT);
+			try {
+				int status = httpConn.getResponseCode();
+				if (status == HttpURLConnection.HTTP_MOVED_TEMP || status == HttpURLConnection.HTTP_MOVED_PERM || status == HttpURLConnection.HTTP_SEE_OTHER || status == 307 || status == 308) {
+					String location = httpConn.getHeaderField("Location");
+					if (location == null) {
+						throw new NetException("Response code: " + status + " without location");
+					}
+					url = new URL(url, location);
+					continue;
+				}
+				if (status != HttpURLConnection.HTTP_OK) {
+					throw new NetException("Response code: " + status);
+				}
+				ByteArrayOutputStream out = new ByteArrayOutputStream();
+				InputStream in = httpConn.getInputStream();
+				try {
+					ResourceHelper.writeStreamToStream(in, out);
+				} finally {
+					ResourceHelper.closeResource(in);
+				}
+				return new String(out.toByteArray(), ContentContext.CHARACTER_ENCODING);
+			} finally {
+				httpConn.disconnect();
+			}
+		}
+		throw new NetException("too many redirections");
 	}
 
 	public static String readPageGet(URL url, Map<String,String> header) throws Exception {
